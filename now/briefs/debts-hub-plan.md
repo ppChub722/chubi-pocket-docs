@@ -128,6 +128,33 @@ An expense on a credit_card / pay_later wallet shows a "ผ่อน" card: coun
 
 E → A → B (items + lines + migration + rename) → C (plans, installments, interest) → D (pages) → reminders → F. Each step with prod data: rehearse the migration on a prod snapshot first.
 
+## Build (owner 2026-11-17: two sessions in parallel, BE and FE; ONE release 0.4.3)
+
+API contract: **`debts-api-contract.md`** (next to this file). Both sessions build against it; a change is agreed by both and written there first. Nothing is deployed until the release; BE + app + MIN_APP_BUILD ship together.
+
+### BE session (chubi-pocket-be)
+
+0. Local test DB at the newest migration first (today it lacks 075: DB tests skip silently). Branch `feat/debts-043`.
+1. Migration 9 · institutions: `institutions`; `providers` + phone / website / kinds + seed; `accounts.institution_id`; `personal_debts.counterparty_institution_id` (+ CHECK).
+2. Migration 10 · recurrings: `recurrings` (1-1 from rules, same id, type mapping, counterparty from debt rules); `recurring_rules.recurring_id` NOT NULL (ON DELETE CASCADE); line source `paid_by_contact_id` / `paid_by_person_name` (CHECK one source); rename `recurring_items.rule_id` → `recurring_rule_id`; `personal_debts.recurring_id` (ON DELETE SET NULL), backfilled through `recurring_items.debt_entry_id`.
+3. Migration 11 · plans: plan columns on `recurrings`; `debt_installments`.
+4. Migration 12 · reminders: `recurring_reminders`.
+5. API per the contract, in this order: institutions → recurring items + lines + rounds per line (incl. paid_by lines through the จ่ายแทน path) → plans / installments / preview → counterparty pages (sections, `i:` keys, recurrings on the page, entry tags, card debts) → quick create ผ่อน → reminder job → remove `unlink-paper` → follow the `rule_id` rename in pending / chatbot / goals.
+6. Each part: spec into `openapi.yaml`, error codes + Thai texts, tests (`go test` with the test DB: 0 skipped).
+7. Rehearsal on a prod snapshot: every counterparty's balance and every recurring item's next round / totals identical before and after the migrations.
+
+### FE session (chubi-pocket-app)
+
+1. Plan E (recurring detail fixes): no API change, can ship first.
+2. Kit + hub demos first (`widget-gallery` rule): the item card with plan + lines, the institution card, the line editor rows, the installment table, the event card already exists.
+3. Pages against the contract, stub data until the BE part lands, then the real API: recurring list (items) → recurring page (lines, plan, rounds per line, per-line actions) → recurring form (type, counterparty, plan with preview, lines with wallet / คนจ่ายแทน, reminders) → debts list (sections) → counterparty page (person / institution: recurrings section, hero add buttons, entry tags) → institutions (contacts section, institution page, wallet link) → quick create ผ่อน.
+4. Follow the renames (`recurring_rule_id`, `/recurring/{id}` = the item) everywhere: tx links, pending, notices, hub `page_flows.dart`.
+5. `flutter analyze` 0 and the tests of what changed; the full suite at the end.
+
+### Release
+
+Lead: rehearsal report → BE + app tags → deploy BE (migrations 9–12) + APK + MIN_APP_BUILD together.
+
 ## Settled 2026-11-17
 
 1. Archive / delete on the item and on a line; deleting the item deletes its lines.
