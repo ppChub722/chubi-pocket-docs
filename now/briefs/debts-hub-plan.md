@@ -1,80 +1,99 @@
-# Debts redesign — one debt model for people, cards and loans
+# Debts + recurring redesign (0.4.3) — plan v3
 
-Status 2026-11-13: DESIGN v2, for the owner to read. Nothing built. Replaces v1 of this file (v1 made a loan a new wallet type: dropped, a loan is not a wallet).
+Status 2026-11-17: PLAN v3 for the owner. Nothing built. Replaces v2 (a brand-new debt model replacing `personal_debts`): the owner chose to **extend the current debts module** instead.
+Mockups (owner's reference, not the spec): https://claude.ai/artifact/1QJGapaSz5amUwL3SkiKtd
+Items marked **(proposed)** are the lead's defaults the owner has not confirmed yet.
 
-Owner, 2026-11-13: "ต้อง re design หนี้ใหม่ทั้งหมด" · "หนี้รายบุคคลก็ตัดออก แล้วมาใช้แบบนี้ทั้งหมด แต่แค่หนี้รายบุคคลผูกกับ contact" · "อยากให้หน้าตามันเหมือนกัน" · a debt page reachable from both the debts list and the recurring list · "เรื่องดอกเบี้ยใส่แบบเต็มที่".
+## Decisions (owner, 2026-11-13 → 11-17)
 
-## The idea
+1. Debts keep today's structure (list → counterparty page → entries) and gain **institutions** next to people.
+2. A debt entry ("ก้อนหนี้") may have a **plan** (installments) or not. Small one-line entries ("ออกก่อน 300") are first-class too.
+3. **Interest is free-form**: computed at creation (none / flat / reducing / fixed installment) and saved per installment, or typed per installment; every installment's principal / interest is editable later. Same for person and institution debts.
+4. A debt with a plan has **recurring payments**: one recurring item that can have **several lines** (different wallets, amounts, days).
+5. Recurring kinds become **7 types**: รายจ่าย · ค่าสมาชิก · บิล · รายรับ · โอน · ออม · หนี้. "ผ่อนชำระ" and "เตือนจ่าย" go. "ทดลองฟรีถึง" goes (use the start date). A **central reminder** setting (before due / before start / before end) for every recurring item.
+6. Detail pages: **1** recurring detail (not a debt) · **2** debt detail (no plan) · **3** debt detail + recurring section. 2 and 3 are one page; 3 adds the section.
+7. Debts list: one page, two sections **สถาบันการเงิน / บุคคล** (people in ONE section, colour = direction), a group per counterparty with its entries under it, collapse chevron in the row, first 3 entries then "ดูทั้ง N ก้อน", entries sorted nearest due then largest, search + filter keep the grouping, closed entries only with the "ปิดแล้ว" chip. No tabs.
+8. Counterparty debt page ⇄ contact page, for people and institutions; the contacts page gets an institutions section.
+9. Institutions: per-user table, optionally picked from the central `providers` list; linked to wallets and to debt entries.
+10. The card's own (non-installment) balance shows as an entry "หนี้บัตรเครดิต" under the card's institution.
 
-**A debt is the object. Recurring is the tool that schedules its payments.** Every debt (a friend, a card installment, a car loan) has the same shape and the same detail page. The counterparty is what differs.
+## A. Institutions
 
-## Cases it must cover (the owner's own)
+- New table `institutions`: `id, user_id, name, provider_id → providers (nullable), kind (bank | card | finance | store | other), phone, email, icon_code, description, note, status, created_at, updated_at`.
+- `providers` (central, read-only): add `phone`, `website`; widen `kind` with `finance`, `store`; seed the missing ones (Krungsri First Choice, KTC, Shopee / SPayLater, main car finances).
+- Picking a central provider creates (or reuses) the user's own `institutions` row with `provider_id`; the user can override phone / note.
+- `accounts.institution_id → institutions` (optional, any wallet type).
+- Contacts page: section บุคคล / สถาบัน; institution page = contact info + linked wallets + its debts (button to its debt page and back).
+- Institutions never appear in person pickers (tx, events, split bills, invites): they live in their own table.
 
-| Case | Counterparty | Direction | Amount | Terms |
-|---|---|---|---|---|
-| Phone on the card | card (KTC wallet) | I owe | 40,000 | 10 × 4,000, 0% or interest |
-| Car loan | lender (text, no wallet) | I owe | e.g. 500,000 | monthly 18,000 = principal + interest |
-| Lent my girlfriend | contact | owed to me | 10,000 | 5 × 2,000 monthly, 0% |
-| Borrowed from a friend | contact | I owe | 500 | 2 installments, the first at month end, custom dates |
-| Small running debts with a friend | contact | either | many small | none (open) |
-| Card debt itself | card wallet | I owe | the card balance | the statement |
+## B. Recurring: groups with lines, 7 types, reminders
 
-## The model
+- New table `recurring_groups` (what the user sees as ONE recurring item): `id, user_id, name, description, note, icon_code, type (expense | subscription | bill | income | transfer | saving | debt), category_id, tag ids, debt_id (nullable), goal_id (nullable), status (active | paused | archived | done), created_at, updated_at`.
+- `recurring_rules` stays (no rename: `recurring_items.rule_id`, pending, chatbot and goals reference it) and becomes a **line**: `group_id → recurring_groups`, keeps wallet, amount, schedule (start, repeat, end / count), auto-create, occurrences.
+- Migration: one group per existing rule (copy name / kind / category / goal / debt fields), set `group_id`, then NOT NULL. Old kinds map: subscription → ค่าสมาชิก, income → รายรับ, reminder → บิล (or โอน when it was a transfer), saving → ออม, debt → หนี้, installment → รายจ่าย with an end (the user may convert it to a debt).
+- The group sets the type and **every line is forced to it** (owner 2026-11-17). **(proposed)** a line can be paused / archived alone; the group is active while one line is.
+- Reminders: table `recurring_reminders` (`group_id`, anchor `due | start | end`, `days_before`, `time`); a daily job sends due-soon notices (none exists today: notices are made lazily on request — see `recurring/service.go newlyDue`).
+- Recurring list: groups, not lines; a group with 2+ lines shows "N รายการ" and the monthly total.
+- A recurring item with a parent opens **the parent's page** from everywhere (owner 2026-11-17, "จะเข้าจากฝั่งไหนก็จะเป็นอันเดียวกัน", like split and event txs): debt → debt detail 3, saving → the goal page. Today every row opens `/recurring/{id}` (`recurring_home_page.dart:1006`), saving rows included: change both. Recurring detail (type 1) is only for items without a parent.
 
-**Debt**
-- `name` (ผ่อนโทรศัพท์, ผ่อนรถ, แฟนยืม), description, note (N/D/N rule).
-- Counterparty, one of: a **contact** (or a typed person name), a **card** (credit_card / pay_later wallet), a **lender** (text: ธนาคาร…, ไฟแนนซ์…). Card and lender: "I owe" only.
-- Direction: I owe / owed to me.
-- Principal and start date.
-- Terms: **open** (no schedule: the running debts of today) or **installments**:
-  - count + amount, monthly on a day, **or** a custom list of dates and amounts;
-  - interest: none · the bank's fixed installment (the split per installment is computed or typed) · flat rate (car loans) · reducing balance (house, later). Every installment's principal / interest can be edited to match the lender's own table.
-- Status: active · paid off · closed early.
+## C. Debts: institutions, plans, interest
 
-**Installments** (only for terms = installments): seq, due date, amount, principal, interest, status (upcoming · due · paid · skipped), the payment(s) that settled it.
+- `personal_debts` gains `counterparty_institution_id → institutions` (CHECK: contact / typed person name XOR institution).
+- Plan on a debt entry: `plan_count, plan_amount, interest_method (none | flat | reducing | fixed | manual), interest_rate, plan_start, card_account_id (nullable)`.
+- New table `debt_installments`: `debt_id, seq, due_date, amount, principal, interest, status (upcoming | due | paid | partial | skipped)`; computed at creation, then editable row by row.
+- Balances stay as today: a counterparty's balance = all its debts − all its repayments. **No allocation of a repayment to entries, no FIFO** (owner 2026-11-17).
+- **Paying money and marking an installment paid are separate** (owner 2026-11-17). The plan (n/N, next installment, principal / interest left) follows the **marks**; the money paid is shown beside it, not used to move the plan.
+  - Mark an installment: from the due box / the installment row ("จ่ายแล้ว"), with or without a payment.
+  - Record a payment (repayment, or a recurring line's occurrence): the form offers "ทำเครื่องหมายว่าจ่ายงวดแล้ว" with the installment(s) to mark (default: the oldest unmarked one).
+  - Same idea as recurring occurrences today: `done` (with a tx) vs `paid` (cleared without one).
+- Interest of a payment is an expense (category ดอกเบี้ย).
+- Paying more than the installment: lenders differ (principal vs interest vs next installment) — no automatic rule. The user marks what the lender counted and edits the remaining installments (amount / principal / interest) to match the lender's table.
+- Card installment purchase: the full price is an expense on the card (the card's balance and credit line move at once, like the bank); the plan's entry carries `card_account_id`, so it is not counted a second time in debt totals; each billed installment's interest is an expense on the card; it is paid with the card statement ("ชำระบัตร"), no per-entry payment line.
+- Card's own balance: a virtual entry "หนี้บัตรเครดิต" under the card's institution = card balance − unbilled installment principal of its plans.
+- Plan off: an entry with a plan can drop it (back to type 2); paid installments stay as payment history.
 
-**Payments** are transactions linked to the debt, each split into principal (reduces the debt) and interest (an expense, category ดอกเบี้ย). From a wallet when I pay, into a wallet when I am paid. A payment can differ from the plan; the remaining installments are recomputed (default: keep the amount, the last one absorbs the difference).
+## D. Debts list and detail pages (app)
 
-**Card-based debts are paid through the card's statement**, not one by one: buying the phone puts the full 40,000 on the card at once (the credit line drops like the bank's); each installment the card bills reduces what is left of the debt; its interest is an expense on the card; the owner pays the whole statement with "ชำระบัตร". So a card debt has no "pay from wallet" rule.
+- List as decision 7. Hero: net, owed to me, I owe, to pay this month, to receive this month. Chips: ต้องจ่าย · ต้องได้ · มีงวด · ค้างเกิน 30 วัน · ปิดแล้ว (with counts).
+- Group row → counterparty page; entry row → detail 2 / 3.
+- Detail 2: amount, counterparty, wallet, payments, note, "ตั้งแผนผ่อน".
+- Detail 3 = 2 + section like the saving goal page: plan numbers (paid / left / last, principal left, interest left), installment chain, the next installment row in the hero, the due box, the recurring lines ("+ เพิ่มรายการประจำ"), chart remaining vs plan, past / ahead tabs with principal / interest per row.
 
-**Recurring rule (optional)** = the debt's schedule tool: reminds, and books a payment from / into the chosen wallet (the only place a lender-debt touches a wallet). Shown in the recurring list; tapping it opens **the debt page** (one page, two ways in).
+### Events and paybacks (owner 2026-11-17, moved here from the bill-page round)
 
-## Pages
+- **One-way link:** a debt, a repayment and a debt payment's tx never link to an event from the debt side. Only the event creates them (a bill, a payback, a lump) and the link is never undone there: delete instead (already so: `DELETE /personal-debts/{id}` removes my entry and its own tx, `personal_debt_bills` cascades, the bill stays and can be booked again).
+- **Shipped 2026-11-17 (app `0b53c0a`, build 267):** a booked payback opens my repayment's page; a debt / repayment from an event shows a read-only event card (`EventSectionCard`, the event's colour, tap = the event).
+- **To do with detail 2 / 3:**
+  1. A payback not booked yet = the repayment page in a "not booked" mode, read from the paper: hero (amount, date, direction), event card, from → to, switch "ลงในสมุดของฉัน" + optional wallet → `claimPaper` (repayment entry + its tx), then the normal repayment page. Today it still opens the quick create sheet.
+  2. A payback between two other people (I am not on it): the same page, read-only, no switch.
+  3. Editing a payback (amount / date / from / to): only with the bill's edit right, on this page, sent as the bill's PUT so every person's repayment follows.
+  4. Then drop the sheet's bill edit (`openPaperBill`, `EventBillPreset.edit`, `_saveEdit`, `_leaveBill`).
+  5. BE: remove `POST /personal-debts/{id}/unlink-paper` (against the one-way rule; the app never calls it).
 
-- **Debts list:** debt blocks (each debt), people grouped (a person row = that person's debts + their net, tap → the person page listing their debts). Totals: ฉันติดหนี้ · เขาติดฉัน · **this month to pay / to receive**.
-- **Debt detail** (looks like the recurring detail today): hero = remaining, progress n/N, next installment (date, amount, principal / interest); a chart (remaining over time, principal vs interest paid); the schedule; the payments; the settings (terms, interest, the recurring payment rule); actions: record a payment, pay off early, edit an installment, skip / postpone.
-- **Create:** from the debts page ("+ หนี้"), and from quick create when an expense on a card is marked "ผ่อน" (the phone case: the expense + the debt in one call).
+## E. Recurring detail fixes (existing page, ship first)
 
-## What the current personal debts do that the new model must take over
+From the code (`recurring_detail_page.dart`):
+- Stats, chain and wording are chosen by different conditions (`_stats` by kind, `_track` by end kind, `nextLabel` by kind): use ONE rule — has a count / dates end vs open-ended — for all three.
+- Custom-date rules get the BE `chain` but `open = true`: dots without numbers plus a "1" bubble, "ตั้งแต่ …" subtitle. Fix with the rule above.
+- "งวดถัดไป" vs "ครั้งถัดไป": one word ("งวด").
+- Tiles: always three; custom dates show "รวม", not "ปีละ".
+- Next occurrence: a slim row **inside the hero card** (tap = edit this occurrence).
+- `_focusCard`: drop the single big "ต้องจัดการ" card and the next-occurrence card with buttons; always use `DueBoxes` (already used for 2+ due) for any due count.
+- New status **ครบแล้ว** when every occurrence of an ended rule is recorded / skipped.
 
-The `personal_debts` module is entries per person (`kind` debt | repayment, direction, amount, `due_date`, `paid`), with:
-1. a running net per person and cycles (`cleared_at`);
-2. debts made by split bills and event bills (papers, `personal_debt_bills`, `source_kind = paper`);
-3. a linked partner copy in the other user's book (`counterpart_debt_id`, disconnect) — notify, never force (rule "ledger, not sync");
-4. repayment transactions (`transactions.source_personal_debt_id`), the chatbot's debt intents, recurring kind `debt`, notifications.
+## F. Reminders
 
-Each must map onto a debt (open terms for today's entries) or be listed as dropped, before the old module goes.
+See B. App: a "การเตือน" section in the recurring and debt forms; notification text "X จะตัด ฿N พรุ่งนี้".
 
-## Phases (each deployable and reversible)
+## G. Quick create "ผ่อน"
 
-1. **Debt core + installments + the new pages.** Lender debts and card debts (incl. quick create "ผ่อน"), people debts with installments (the girlfriend, the 500 case). The debts list also shows today's people debts, unchanged, until phase 2.
-2. **Move people debts in.** Migrate each person's entries to open debts with the contact; repayments to payments; papers, partner links, chatbot intents, recurring kind `debt`, notifications re-pointed. Rehearse on a prod snapshot first (real data since 2026-10-28; 6 users).
-3. **Remove the old module** and its endpoints (forced app update, MIN_APP_BUILD).
+Expense on a credit_card / pay_later wallet shows a "ผ่อน" card: count, amount per installment, interest, first installment (default the card's next statement day). One BE call creates the expense + the debt entry with its plan (idempotent).
 
-## Open — the owner decides
+## Order
 
-1. Card debts paid through the statement (above), no per-debt payment rule. OK?
-2. Interest methods in phase 1: none + the bank's fixed installment + flat; reducing balance later?
-3. Debts list totals: ฉันติดหนี้ / เขาติดฉัน as one number each over people + cards + lenders, plus this month to pay / receive?
-4. A person with several open debts pays back once: which debt gets it? (lead: the oldest first, the owner can pick)
-5. A payment different from the plan: the last installment absorbs it (lead's pick) or re-spread over the rest?
-6. Is this the main theme of the next version (0.4.3)?
+E (small, independent) → A → B → C → D → F → G. Every step with data on prod: rehearse the migration on a prod snapshot first; app + BE ship together with MIN_APP_BUILD when an API changes.
 
-## Not in scope (for now)
+## Open
 
-Floating rates, amortisation reports for tax, bank statement import, multi-currency debts.
-
-## Related
-
-- `now/briefs/savings-wallet-flag-plan.md` (built, not deployed).
-- FirstChoice 2026-11-13: the 15 old plans end with the Nov statement; nothing to migrate.
+- Debt totals for card installments: the owner said "เอาตามรายงานปกติ" (2026-11-13) — read as "count like the normal reports"; confirm with the owner whether that means the card's plan principal is counted once (via the card) as written above.
+- Decisions marked (proposed) in B and C.
