@@ -36,7 +36,10 @@ Items marked **(proposed)** are the lead's defaults the owner has not confirmed 
 - A หนี้ group names its **person** on the group (today a debt rule keeps it on the rule), so a group with no `debt_id` (ค่าเช่า: no plan, a new debt each month) still belongs to that person's page. `debt_id` stays for a plan's group.
 - Reminders: table `recurring_reminders` (`group_id`, anchor `due | start | end`, `days_before`, `time`); a daily job sends due-soon notices (none exists today: notices are made lazily on request — see `recurring/service.go newlyDue`).
 - Recurring list: groups, not lines; a group with 2+ lines shows "N รายการ" and the monthly total.
-- A recurring item with a parent opens **the parent's page** from everywhere (owner 2026-11-17, "จะเข้าจากฝั่งไหนก็จะเป็นอันเดียวกัน", like split and event txs): debt → debt detail 3, saving → the goal page. Today every row opens `/recurring/{id}` (`recurring_home_page.dart:1006`), saving rows included: change both. Recurring detail (type 1) is only for items without a parent.
+- ~~A recurring item with a parent opens the parent's page from everywhere~~ — **reversed by the owner 2026-11-17**: a debt (or a person, or a goal) can have SEVERAL recurring items and each is edited on its own page, so **every recurring item keeps its own detail page** (`/recurring/{id}`, as today from the recurring list). The links go both ways:
+  - parent → item: a card in the debt / person / goal page's recurring section opens that item's page;
+  - item → parent: the recurring detail shows what it is tied to and opens it. Today a หนี้ item's "กับใคร" card already opens the person's debt page (`recurring_detail_page.dart` `_debtCards`) and a saving item opens its goal; add the debt entry ("ผูกกับ ให้ยืมเงิน · แฟน" → debt detail 3) once groups carry `debt_id`.
+  - So `recurring_home_page.dart:1006` stays as it is.
 
 ## C. Debts: institutions, plans, interest
 
