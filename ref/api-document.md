@@ -375,6 +375,17 @@ Each endpoint header lists its phase. See [`../now/`](../now/) phase docs for mi
 - **`PUT /users/me`:** `currency` is locked: the current currency is accepted as a no-op, any other → 409 `CURRENCY_LOCKED`.
 - **Split bills:** no endpoint changed. A bill with no event answers with its own bill id where it used to answer with the hidden event's id (`project_id` / event id fields), so old apps keep working; no forced update.
 
+### 0.4.3 — what changed in the API (debts + recurring redesign; the OpenAPI is the full source)
+
+Breaking (ships with a forced update, MIN_APP_BUILD = the new build). Full list: [`../now/briefs/debts-api-contract.md`](../now/briefs/debts-api-contract.md) "BE as built".
+- **Recurring = items with lines.** `/recurring/{id}` is the ITEM (`RecurringItemPage`: own fields, `lines[]`, `plan`, `reminders`, `stats`, `counterparty`); `/recurring/{id}/lines/{line_id}` a line (its source: a wallet or a person paying for me, amount, schedule); rounds per line `/recurring/{id}/lines/{line_id}/occurrences/{slot}/…`. 7 types: expense, subscription, bill, income, transfer, saving, debt. List = items (`RecurringSummary`). `rule_id` → `recurring_rule_id` everywhere (rounds, pending drafts, tx / budget / goal recurring refs; `RecurringRef.id` = the item).
+- **Plans** on a debt item: `POST /recurring/plan-preview`, `/recurring/{id}/installments[/{seq}[/mark]]`, `/recurring/{id}/plan/close`, `DELETE /recurring/{id}/plan`. Ticks only, never the balance.
+- **Institutions** (`/institutions` CRUD + archive / restore), `accounts.institution_id`, debt key `i:<institution_id>`.
+- **Debt pages:** people rows `kind`, `institution`, `entries_preview`, `card_debts`; `?section=`, `?sort=due`; totals `pay_this_month / receive_this_month`; person page `recurrings`; every row `recurring {…}`; entries / repayments take `recurring_id` (+ `mark_installments`). `POST /personal-debts/{id}/unlink-paper` removed.
+- **Quick create ผ่อน:** `POST /transactions` + `installment {count, …}` on a card → `recurring_id` of the item made.
+- **Reminders:** item `reminders[]`, notice type `recurring_due_soon`.
+- New error codes: `INSTITUTION_NOT_FOUND`, `INSTITUTION_IN_USE`, `RECURRING_LINE_NOT_FOUND`, `RECURRING_LAST_LINE`, `RECURRING_SOURCE_INVALID`, `PLAN_INVALID`, `INSTALLMENT_NOT_FOUND`, `INSTALLMENT_NEEDS_INSTITUTION`.
+
 ---
 
 ## 01 — Auth
@@ -1015,6 +1026,8 @@ Claims: a split bill gives my transaction + the debts of my pairs (`pay` debt), 
 
 ## 11 — Recurring (replaces Scheduled Transactions)
 
+> **0.4.3:** items with lines, plans, reminders: see [0.4.3 — what changed](#043--what-changed-in-the-api-debts--recurring-redesign-the-openapi-is-the-full-source). The per-setting routes below now live under a line (`/recurring/{id}/lines/{line_id}/…`).
+
 Recent additions (2026-10-27, 0.4.1-1 contract, BE-2 — migrations 090+; code follows): **the transaction FILLS the occurrence.** **Source of truth: `chubi-pocket-be/internal/apidoc/openapi.yaml`.**
 - **R1:** a filled occurrence reads every value from its transaction; editing it (`PUT …/occurrences/:slot`, `PUT /recurring-items/:id`) answers 409 `ALREADY_RECORDED`; `also_update_link` is gone on those and on `PUT /transactions/:id` for recurring.
 - **R2:** deleting a transaction from ANY path skips its occurrence with the transaction's last values (+ date, edited); `DELETE /transactions/:id?skip_occurrence` is gone; un-skip = due with those values.
@@ -1192,6 +1205,8 @@ They read the recurring service through `shared.Expecter.ExpectedBetween(userID,
 | 400 | `INVALID_RULE` / `END_TOO_FAR` | the rule is not valid / an end more than 2 years after the start |
 
 ## 12 — Personal Debts
+
+> **0.4.3:** institutions as counterparties (`i:` keys), recurring items on the page, row tags, card debts: see [0.4.3 — what changed](#043--what-changed-in-the-api-debts--recurring-redesign-the-openapi-is-the-full-source).
 
 Recent additions (2026-10-27, 0.4.1-1, migrations 081–084): **one person book, linked = synced** — repayments are `personal_debts` rows (`kind` debt | repayment, transaction optional; `POST …/repayments` answers `DebtEntryWriteResult`, takes `create_transaction` / `link_transaction_id` / `mark_all_paid`); one link kind (`linked_transaction` gone, `DebtEntryTx.connected`, `…/link` connects + syncs, `…/unlink` disconnects a connected tx only); `link_transaction_id` on create; `GET …/entries?kind=`; deleting a row's tx keeps the row; `POST /v1/personal-debts/:id/disconnect` (cross-user, `partner_linked` / `disconnected_at`, notification `debt_disconnected`); `effects` on every write; loan categories `LOAN_GIVEN` / `LOAN_TAKEN`; system categories locked (name, include_in_report). Spec 12 §0a. **Source of truth: `chubi-pocket-be/internal/apidoc/openapi.yaml`.**
 

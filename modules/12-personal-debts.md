@@ -152,3 +152,11 @@ The pending `settle_debt` draft (target = a debt) submits as a **repayment trans
 - **Migrations** — 24 (bidirectional table), 054 (person ledger), 069 (repayment transactions), 070 (paid_by), 071 (due_date), 073 (event-book unlink), 076 (linked transaction), 080 (paid_by on income)
 
 - 0.4.1-2 (BE-3): the person page also answers `auto_sync_debts` (the debts switch, spec 13) and `recurring` (the person's "หนี้" recurring settings, spec 11 K13). Deleting an entry that fills a "หนี้" occurrence skips that occurrence with its amount (trigger, migration 112). Contact delete / absorb carry "หนี้" settings along (K7).
+
+## 0.4.3 counterparties: people and institutions (migrations 9–10)
+
+- A counterparty is a contact, a typed name or an **institution** (key `i:<id>`, `personal_debts.counterparty_institution_id`; the name stays as the display copy). The balance formula is unchanged (every row so far, debts − repayments).
+- A row may belong to a recurring item (`personal_debts.recurring_id`): its opening amount and every row its rounds make; null = a general debt. Its tag ("ผ่อนโทรศัพท์ 3/12") rides on every row view.
+- The counterparty page lists the counterparty's recurring items (plan + lines); an institution's page also shows "หนี้บัตรเครดิต" per card wallet = owed on the card − the principal of its card installments not due yet (never in net).
+- The list: sections person / institution, the first 3 open debts per counterparty, sort by nearest due; the hero adds this month's pay / receive of the debt items.
+- The event link is one way: `unlink-paper` on a debt is gone (delete the row instead).

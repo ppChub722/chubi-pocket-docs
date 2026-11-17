@@ -212,3 +212,14 @@ Owner 2026-10-20 (list page mock in `rules/decisions.md` → "Recurring list pag
 - **Contacts (K7):** a deleted contact leaves the name (default 4); absorbing typed names into a contact moves the settings too.
 - **Totals (K8):** debt settings count in month_pay (paid) / month_receive (received) and due_30d_total (paid) like money settings, and in the dashboard "ใกล้ถึง"; budgets never see them (only a booked transaction with a category counts there). `by_kind.debt`. The Recurring sync set follows contacts + personal_debts.
 - **Person page (K13):** `DebtPersonPage.recurring` lists the person's "หนี้" settings (not archived, newest first) with debt_kind, direction, amount, next date / amount, due count, status, pause_reason; spec 12 links here.
+
+## 0.4.3 recurring items, lines, plans, reminders (migrations 10–12)
+
+Plan: `now/briefs/debts-hub-plan.md` (v4); API as built: `now/briefs/debts-api-contract.md` "BE as built".
+- **Item over lines.** `recurrings` = the item the user sees (name, type of 7, category, tags, goal, counterparty for debt, plan); `recurring_rules` = its lines (source = a wallet or a person paying for me, amount, schedule, auto-create, debt_kind). The engine still runs per line: the item's fields are copied onto every line on each item write. Migration 10 made one item per existing rule, same id; a new item's first line also takes the item's id.
+- **Status.** An item is active while a line is, paused while one is paused, archived when every line is; ครบแล้ว (`done`) when every line with an end has all its rounds recorded / skipped (computed).
+- **Delete** of an item / a line removes the rounds' records only: the transactions stay, the item's debt rows become general debts (`personal_debts.recurring_id` SET NULL).
+- **Person-paid line (คนจ่ายแทน).** Each round = one จ่ายแทน split-bill paper: my tx in the item's category with no wallet money + my debt to that person (the item's row).
+- **Debt lines.** The item's `debt_direction` is the debt's; a repayment line books the way back. A payment round of a plan item ticks the oldest open installment (or `mark_installments`).
+- **Plans** (`debt_installments`): count installments from a first due date, monthly; principal / interest by none / flat / reducing / fixed / manual; editable per installment; ticks set by hand; "ปิดแผน" skips the unticked ones. A new plan writes the opening debt row once (not on a card: the card holds it).
+- **Reminders** (`recurring_reminders`, `recurring_reminder_sends`): anchor due / start / end, days before, a local time; a 10-minute job sends `recurring_due_soon` once per reminder per round.

@@ -343,6 +343,8 @@ One row per account owned by a user. Credit-type accounts (credit card, pay-late
 
 ---
 
+**0.4.3 institutions (migration 9).** `institutions`: `id, user_id, name, kind` (bank | card | finance | store | other), `provider_id` (FK payment_providers, SET NULL; UNIQUE per user), `phone, email, icon_code, description, note, status` (active | archived), timestamps. `accounts.institution_id` (FK, SET NULL). `payment_providers` + `phone`, `website`; kind adds finance, store; 12 providers seeded.
+
 ## 04 — Transactions
 
 Owned by [`../spec/04-transactions.md`](../modules/04-transactions.md).
@@ -1012,6 +1014,13 @@ Primary key: `(project_id, tag_id)`. `INDEX idx_project_my_tags_user ON project_
 
 Owned by [`../spec/11-scheduled-transactions.md`](../modules/11-scheduled-transactions.md) (the file keeps its old name).
 
+**0.4.3 items, lines, plans, reminders (migrations 10–12).**
+- `recurrings` (the ITEM): `id, user_id, name, description, note, icon_code, type` (expense | subscription | bill | income | transfer | saving | debt), `category_id` (SET NULL), `tag_ids uuid[]`, `goal_id` (CASCADE), `status` (active | paused | archived | done), counterparty `counterparty_contact_id` (SET NULL) / `counterparty_person_name` / `counterparty_institution_id` (RESTRICT; CHECK: type debt ⇔ a name or an institution; never a contact and an institution), `debt_direction` (paid | received), plan `plan_principal, plan_count (1–600), plan_start, plan_interest_method (none | flat | reducing | fixed | manual), plan_interest_rate, plan_installment_amount, card_account_id` (FK accounts, SET NULL), `plan_closed_at` (CHECK: all plan fields or none, debt only). Migration 10: one row per rule, same id; type from the old kind.
+- `recurring_rules` (the LINES) + `recurring_id` NOT NULL (FK recurrings, CASCADE), `paid_by_contact_id` (FK contacts, SET NULL), `paid_by_person_name` (CHECK: never a wallet and a person; a contact keeps its name). The item's fields stay copied on each line (a later migration drops them).
+- `recurring_items.rule_id` → `recurring_rule_id` (index / FK renamed). `pending_transactions.draft.recurring_id` → `recurring_rule_id` (migration 10 renames the key).
+- `debt_installments`: `recurring_id` (CASCADE), `seq` (UNIQUE per item), `due_date, amount, principal, interest`, ticks `paid_at` / `skipped` / `personal_debt_id` (SET NULL), `edited`.
+- `recurring_reminders` (`recurring_id` CASCADE, `anchor` due | start | end, `days_before` 0–60, `time`) + `recurring_reminder_sends` (reminder, target = line or item, slot: sent once). `notifications_type_check` adds `recurring_due_soon`.
+
 **The "หนี้" kind (migrations 111–112, 0.4.1-2 K).** `recurring_rules`: `type` / `kind` CHECKs add `debt`; `pause_reason` adds `no_balance`; new `contact_id` (FK contacts, SET NULL), `person_name` VARCHAR(100), `debt_kind` (debt | repayment), `debt_direction` (paid | received), `zero_rounds` INT 0–3; `recurring_rules_debt_fields_check`: type debt ⇔ person_name + debt_kind + debt_direction set, contact_id only on debt. `recurring_items.debt_entry_id` (FK personal_debts, SET NULL, UNIQUE): the entry that fills the slot. Trigger `personal_debts_recurring_skip` (112, BEFORE DELETE on personal_debts): the slot of a deleted entry is skipped with its amount.
 
 **Removed: `scheduled_transactions`.** Migration 057 (0.3.1-10, 2026-10-13) dropped the table (its rows were not migrated; the installment / loan extras went with it) and `transactions.scheduled_transaction_id`, and created `recurring_rules` (the setting) + `recurring_items`.
@@ -1151,6 +1160,8 @@ Dates use the DB's time zone while the app's "today" is the user's, so a backfil
 ## 12 — Personal Debts (bidirectional)
 
 Owned by [`../spec/12-personal-debts.md`](../modules/12-personal-debts.md).
+
+**0.4.3 (migrations 9–10):** `counterparty_institution_id` (FK institutions, RESTRICT; CHECK never with a contact; the name stays as the display copy; key `i:<id>`), `recurring_id` (FK recurrings, SET NULL: deleting the item leaves a general debt; migration 10 backfills it from `recurring_items.debt_entry_id`).
 
 ### `personal_debts`
 

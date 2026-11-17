@@ -495,3 +495,8 @@ Cross-account totals (net worth, all-account spend) belong in the transactions m
 - **Phase** — spec; Phase 1a implementation pending
 - **Last updated** — 2026-04-24; 0.4.0-2 notes 2026-10-20 (effective balance §3.2a, month flow + card payments §2.5b / §2.7, wallet pages §2.9)
 - **Version** — 0.2 (balance-as-cache; opening-balance auto-transaction; adjust-balance endpoint; `status` enum; type/currency mutable; loans/savings via other modules; institution dropped)
+
+## 0.4.3 institutions (migration 9)
+
+- `institutions`: the user's banks / card issuers / finance companies / stores (kind bank | card | finance | store | other), optionally from a central `payment_providers` row (one own row per provider; providers gained phone / website and kinds finance / store). A debt counterparty that is not a person; never in person pickers. Delete only while nothing points at it (`INSTITUTION_IN_USE`), else archive.
+- A wallet may belong to one (`accounts.institution_id`, `institution` on every wallet view). Quick create "ผ่อน" on a card wallet needs it: the installment item's counterparty is the wallet's institution.
