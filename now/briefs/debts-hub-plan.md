@@ -48,7 +48,7 @@ personal_debts (kept)     ONE row = one debt or one repayment
 ## Migration
 
 - One `recurrings` row per existing rule, **with the same id as the rule**, so every old link (`/recurring/{id}`, a tx's `recurring_id`, notices) still opens the right item. Copy name / description / note / icon / category / tags / goal / status; type from the old kind (subscription → ค่าสมาชิก, income → รายรับ, reminder → บิล or โอน when a transfer, saving → ออม, debt → หนี้, installment → รายจ่าย with an end); a debt rule's `contact_id` / `person_name` → the item's counterparty. Then `recurring_rules.recurring_id` NOT NULL. Lines added later get their own ids.
-- `personal_debts`: nothing to move. Every existing row is general (`recurring_id` null), which is what the person page shows today. **(proposed)** rows a debt rule already made (found through `recurring_items.debt_entry_id`) get that rule's item as `recurring_id`.
+- `personal_debts`: every existing row stays general (`recurring_id` null), except rows a debt rule already made (found through `recurring_items.debt_entry_id`): they get that rule's item as `recurring_id` (owner 2026-11-17: existing rules map 1-1 to items).
 - Drop from `recurring_rules` what moved to the item (name, kind, category, tags, goal, counterparty, status, reminder fields) in a later migration, once the code reads the item.
 - Rehearse on a prod snapshot first; app + BE ship together with MIN_APP_BUILD (the ids keep meaning the same thing, the payloads change).
 
@@ -80,7 +80,7 @@ personal_debts (kept)     ONE row = one debt or one repayment
 
 - 7 types: รายจ่าย · ค่าสมาชิก · บิล · รายรับ · โอน · ออม · หนี้. "ผ่อนชำระ", "เตือนจ่าย" and "ทดลองฟรีถึง" go. Every line is the item's type.
 - A line pays from a **wallet or a person** ("คนจ่ายแทน"). A person-paid round is ONE write through today's จ่ายแทน (`paid_by`) flow: my tx in its category (no wallet money moves) + a debt with that person.
-- **(proposed)** a line can be paused / archived alone; the item is active while one line is.
+- Archive and delete work on **both** the item and a single line (owner 2026-11-17); the item is active while one line is. Deleting the item deletes all its lines (`recurring_rules.recurring_id` ON DELETE CASCADE, rounds with them). **(proposed)** what the rounds already wrote (txs, debt rows) stays: `personal_debts.recurring_id` ON DELETE SET NULL, so those rows become general debts of the counterparty, the balance unchanged.
 - Reminders: `recurring_reminders` (`recurring_id`, anchor `due | start | end`, `days_before`, `time`) and a daily job (none today: notices are made lazily, `recurring/service.go newlyDue`).
 - Recurring list: items, not lines; an item with 2+ lines shows "N รายการ" and the monthly total.
 - Item page: its lines, every round of every line in one dated list, its counterparty / goal card (opens it). Today's หนี้ "กับใคร" card already opens the person's debt page (`recurring_detail_page.dart` `_debtCards`).
@@ -128,8 +128,12 @@ An expense on a credit_card / pay_later wallet shows a "ผ่อน" card: coun
 
 E → A → B (items + lines + migration + rename) → C (plans, installments, interest) → D (pages) → reminders → F. Each step with prod data: rehearse the migration on a prod snapshot first.
 
+## Settled 2026-11-17
+
+1. Archive / delete on the item and on a line; deleting the item deletes its lines.
+2. Card installments count once, through the card, like the bank: the credit line is cut at purchase.
+3. Existing rules map 1-1 to items (same id); rows a debt rule made get its `recurring_id`.
+
 ## Open
 
-1. **(proposed)** a line can be paused / archived alone.
-2. Card installments counted once through the card ("เอาตามรายงานปกติ", 2026-11-13): confirm.
-3. **(proposed)** rows a debt rule already made get its item as `recurring_id` in the migration.
+- **(proposed)** deleting an item or a line keeps what its rounds wrote (txs, debt rows; debt rows become general).
