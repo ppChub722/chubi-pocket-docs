@@ -32,6 +32,8 @@ Items marked **(proposed)** are the lead's defaults the owner has not confirmed 
 - `recurring_rules` stays (no rename: `recurring_items.rule_id`, pending, chatbot and goals reference it) and becomes a **line**: `group_id → recurring_groups`, keeps wallet, amount, schedule (start, repeat, end / count), auto-create, occurrences.
 - Migration: one group per existing rule (copy name / kind / category / goal / debt fields), set `group_id`, then NOT NULL. Old kinds map: subscription → ค่าสมาชิก, income → รายรับ, reminder → บิล (or โอน when it was a transfer), saving → ออม, debt → หนี้, installment → รายจ่าย with an end (the user may convert it to a debt).
 - The group sets the type and **every line is forced to it** (owner 2026-11-17). **(proposed)** a line can be paused / archived alone; the group is active while one line is.
+- **A line pays from a wallet OR a person ("คนจ่ายแทน")** (owner 2026-11-17): `recurring_rules` gains the payer person (`paid_by_contact_id` / `paid_by_name`), CHECK wallet XOR person. An occurrence of a person-paid line is ONE write through today's จ่ายแทน (`paid_by`) flow: my tx in its category (no wallet money moves) + a debt with that person. Example ค่าเช่า: แฟนจ่ายเต็มทุกวันที่ 1 → รายจ่ายค่าเช่า ฿6,000 of mine + หนี้กับแฟน ฿6,000; paying her back is a second line "จ่ายหนี้" of the same group, or "จ่ายคืน" by hand on her page.
+- A หนี้ group names its **person** on the group (today a debt rule keeps it on the rule), so a group with no `debt_id` (ค่าเช่า: no plan, a new debt each month) still belongs to that person's page. `debt_id` stays for a plan's group.
 - Reminders: table `recurring_reminders` (`group_id`, anchor `due | start | end`, `days_before`, `time`); a daily job sends due-soon notices (none exists today: notices are made lazily on request — see `recurring/service.go newlyDue`).
 - Recurring list: groups, not lines; a group with 2+ lines shows "N รายการ" and the monthly total.
 - A recurring item with a parent opens **the parent's page** from everywhere (owner 2026-11-17, "จะเข้าจากฝั่งไหนก็จะเป็นอันเดียวกัน", like split and event txs): debt → debt detail 3, saving → the goal page. Today every row opens `/recurring/{id}` (`recurring_home_page.dart:1006`), saving rows included: change both. Recurring detail (type 1) is only for items without a parent.
@@ -58,6 +60,15 @@ Items marked **(proposed)** are the lead's defaults the owner has not confirmed 
 - Group row → counterparty page; entry row → detail 2 / 3.
 - Detail 2: amount, counterparty, wallet, payments, note, "ตั้งแผนผ่อน".
 - Detail 3 = 2 + section like the saving goal page: plan numbers (paid / left / last, principal left, interest left), installment chain, the next installment row in the hero, the due box, the recurring lines ("+ เพิ่มรายการประจำ"), chart remaining vs plan, past / ahead tabs with principal / interest per row.
+
+### Two flows and the person page (owner 2026-11-17)
+
+- Two flows from the one list: **บุคคล** (list → person page → debt detail) and **สถาบันการเงิน** (list → institution page → debt detail → installment). Map with the real screens: the canvas page "หนี้".
+- **Person page = today's page** (`debt_person_page.dart`: hero, add contact, recurring card, toolbar, a dated list, cleared cycles behind "เคลียร์แล้ว … | ดูรอบก่อน") plus:
+  1. **Section รายการประจำ, one card per group**: the group's plan if any (n/N steps, left, "ต้องได้ / ต้องจ่าย") and its lines (↻ when, wallet or คนจ่ายแทน, amount). Shown only when the person has a group. A person may have several (e.g. ให้ยืมเงิน with a plan, ผ่อนโทรศัพท์ that แฟน paid in full, ค่าเช่า paid by แฟน).
+  2. **Add buttons on the hero**: "+ จดหนี้" and "+ รายการประจำ", replacing the full-width dashed "ตั้งเป็นรายการประจำ" row.
+  3. **One dated list** as today (debts, repayments, occurrences); a row made by a recurring item carries a tag naming its group / installment ("ผ่อนโทรศัพท์ 3/12").
+- Unchanged: ticks ("จ่ายแล้ว" circles) are marks set by hand, apart from money; a repayment takes nothing from a chosen entry, only the total.
 
 ### Events and paybacks (owner 2026-11-17, moved here from the bill-page round)
 
