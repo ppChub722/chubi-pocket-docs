@@ -80,7 +80,7 @@ personal_debts (kept)     ONE row = one debt or one repayment
 
 - 7 types: รายจ่าย · ค่าสมาชิก · บิล · รายรับ · โอน · ออม · หนี้. "ผ่อนชำระ", "เตือนจ่าย" and "ทดลองฟรีถึง" go. Every line is the item's type.
 - A line pays from a **wallet or a person** ("คนจ่ายแทน"). A person-paid round is ONE write through today's จ่ายแทน (`paid_by`) flow: my tx in its category (no wallet money moves) + a debt with that person.
-- Archive and delete work on **both** the item and a single line (owner 2026-11-17); the item is active while one line is. Deleting the item deletes all its lines (`recurring_rules.recurring_id` ON DELETE CASCADE, rounds with them). **(proposed)** what the rounds already wrote (txs, debt rows) stays: `personal_debts.recurring_id` ON DELETE SET NULL, so those rows become general debts of the counterparty, the balance unchanged.
+- Archive and delete work on **both** the item and a single line (owner 2026-11-17); the item is active while one line is. Deleting the item deletes all its lines (`recurring_rules.recurring_id` ON DELETE CASCADE, rounds with them). What the rounds already wrote stays (owner 2026-11-17: a recurring item is only a rule): its txs as they are, its debt rows become general debts of the counterparty on their own (`personal_debts.recurring_id` ON DELETE SET NULL); the balance does not change.
 - Reminders: `recurring_reminders` (`recurring_id`, anchor `due | start | end`, `days_before`, `time`) and a daily job (none today: notices are made lazily, `recurring/service.go newlyDue`).
 - Recurring list: items, not lines; an item with 2+ lines shows "N รายการ" and the monthly total.
 - Item page: its lines, every round of every line in one dated list, its counterparty / goal card (opens it). Today's หนี้ "กับใคร" card already opens the person's debt page (`recurring_detail_page.dart` `_debtCards`).
@@ -134,6 +134,4 @@ E → A → B (items + lines + migration + rename) → C (plans, installments, i
 2. Card installments count once, through the card, like the bank: the credit line is cut at purchase.
 3. Existing rules map 1-1 to items (same id); rows a debt rule made get its `recurring_id`.
 
-## Open
-
-- **(proposed)** deleting an item or a line keeps what its rounds wrote (txs, debt rows; debt rows become general).
+4. Deleting an item or a line keeps what its rounds wrote: txs stay, debt rows become general.
