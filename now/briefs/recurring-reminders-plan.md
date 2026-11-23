@@ -254,6 +254,13 @@ FK `recurring_reminder_id` (was `recurring_rule_id`).
   - Routes: /personal-debts/cards/:id, /personal-debts/plans/new, /personal-debts/plans/:id.
   - Error texts: RECURRING_REMINDER_NOT_FOUND, RECURRING_LAST_REMINDER, RECURRING_TYPE_FIXED.
   - flutter analyze clean; full app suite 785 pass.
-- [ ] Left for a next pass: notify-only reminders (BE + app); "ตั้ง reminder" from a plan page (create a debt item with debt_plan_id); debts hero totals with cards; the recurring list / item page layout per artifact boards จริง 1–3 (hero → ต้องทำ → ที่จะมา → reminders → ที่ผ่านมา → note); quick create ผ่อน in the app (BE ready: POST /transactions with installment → debt_plan_id).
+- [x] **Pass 2 (2026-11-23), checked against the artifact boards:**
+  - ตั้ง reminder from a plan (D-Car): a debt item with debt_plan_id, monthly from the next installment for what is left.
+  - Debts hero (S-Debts): card balances in เราติดเขา and the net, card bills due this month in ต้องจ่ายเดือนนี้, ผ่อนต่อเดือน · N แผน; each card a group (bill + due, its plans).
+  - Plan page per D-Car (hero numbers, next installment with ต้น → ลดหนี้ · ดอก → รายจ่าย, reminder box, contract totals, ที่จะมา 3 / ที่ผ่านมา); card page per D-Card (limit used %, bill with each plan's round, unbilled, ชำระบัตร, ผ่อนในบัตร + ผ่อนใหม่, rows → wallet page); new plan form per D-Create (direction, description, category, hints).
+  - Quick create ผ่อน (D-Quick): the summary line of what the save books.
+  - แค่แจ้งเตือน: BE `notify_only` on a reminder (migration 014; action `notify`; due rounds close by themselves; confirm → 409); app toggle on the reminder form.
+  - Recurring list (S-List): ที่จะมา (next 3), type chips, one list by next date, row = type · reminders · อัตโนมัติ/เตือน. Item page (S-Elec): ที่จะมา (next 3) after ต้องทำ.
+- [ ] Still different from the artifact: D-Car "แก้งวดนี้ / ข้าม" buttons + the paid chart; D-Card "รายการในรอบบิลนี้" list (links to the wallet page instead); D-Quick "งวดแรกเข้าบิล" picker (BE default = next statement); S-List hero tiles (จ่ายแล้ว / ติด<คน> / บิล<บัตร>); S-Elec note is above the tabs (the page template has no footer).
 
 Local DB: migrations 010–013 changed → the owner's local DB needs a fresh migrate (owner rebuilds).
