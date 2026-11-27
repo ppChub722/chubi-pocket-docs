@@ -13,6 +13,7 @@ _Last updated: 2026-11-24 (Lead). Test server = ppForge VPS (`ssh ppforge`, Admi
 - Rule: debts / repayments link to an event only from the event's side, never undone there (delete instead).
 
 ## Now
+- **Recurring + debts rework: built and in main, NOT released** (2026-11-27). BE `911e595` (migration **015**), app `1db7a29`, core **v0.1.6** (calendar range); sheet drag also in main (core **v0.1.5**, app `c99b877`). Release still needs: version bump + tags, deploy BE + migration 015, APK, **MIN_APP_BUILD = LATEST** (breaking API). Spec (truth): `now/briefs/recurring-debts-spec.md` · brief / survey beside it · module docs §R in `modules/11` + `12`. Known gaps: Person page "ที่จะมา" list of rule rounds; DebtsMain "rule ✓" marks. Left last: core branch `chore/rename-ppforge-core` (package rename; the GitHub repo is already renamed to `ppforge-core`, old name redirects).
 - 0.4.3 is out. Next: whatever the owner picks; the owner may still tweak the 0.4.3 screens (choices taken without him: skip = move to the end; recurring hero tiles = one ติดคน + one บิลบัตร; note after ที่ผ่านมา).
 - The owner's local dev DB needs a reset + migrate once (old 010–013).
 

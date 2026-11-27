@@ -1,5 +1,22 @@
 # Debts + recurring 0.4.3 — API contract (draft for BE + FE)
 
+## 0. Recurring + debts rework (2026-11-27, BE `feat/recurring-rules`, migration 015) — supersedes §2 and §6
+
+Spec: `recurring-debts-spec.md`. JSON truth: `internal/apidoc/openapi.yaml` (RecurringInput, RecurringRuleInput, RecurringRule, RecurringItemPage, RecurringSummary, RecurringRuleGroupList).
+
+- **Names.** reminder → rule everywhere: `/recurring/{id}/rules`, `/recurring/{id}/rules/{rule_id}/…` (pause, resume, archive, restore, extend, occurrences/{slot}/…), `recurring_rule_id`, `repays_rule_id`, `rules`, `rules_count`, `add_rule`.
+- **The recurring** = name, description, note, icon_code, `tracking_type` (bill | subscription | installment | credit_card | person_debt | income | saving | other; a filter), status (active | paused | archived; `done` in views when every rule ended). No type / category / tags / goal / counterparty / plan on it.
+- **A rule** owns `type`, `category_id`, `tag_ids`, `goal_id`, and for debt `debt_plan_id` or `counterparty` {contact_id | person_name | institution_id} + `debt_direction`, `debt_kind` (debt | repayment). A card bill = a `transfer` rule with `to_account_id` = the card. `notify` / `auto_accept` nullable (null = `users.recurring_*_default`); auto-accept never runs on an asked amount. Views add `seq` (Rule n), `category`, `tags`, `goal`, `counterparty`, `amount_mode` (fixed | ask | schedule | follow), `prefill_hint`, `end_text` (goal_reached | debt_cleared), `notify_on`, `auto_accept_on`.
+- **Repeat.** `month_days` (1–31, -1 = last day) for monthly (day mode) and yearly; `months` for yearly. `monthly` keeps only mode + nth weekday. Alerts and notify-only are gone.
+- **Create.** `POST /recurring` {name, …, tracking_type, rules: [1–20]} creates everything in one call (the create page's draft rules). `PUT /recurring/{id}` = own fields; `rules` when sent = the full set.
+- **Rules everywhere.** `GET /recurring-rules?account_id=&to_account_id=&goal_id=&contact_id=&institution_id=&debt_plan_id=&debt_key=` → `{data: [{recurring {id, name, icon_code, tracking_type, status, rules_count}, rules: [RecurringRule], month_total}]}` (ANY column matches; a wallet page sends account_id and to_account_id). `POST /recurring-rules` {recurring_id | new_recurring {name, …}, rule} → RecurringItemPage.
+- **List.** `GET /recurring?tracking_type=` (was `type`); rows add `related`, `touches` [{kind goal | person | institution | plan | card, id, key, name}]; `summary.month` {expense, expense_approx, expense_paid, income, saving, installment} for the hero. Day / range rounds: the month's items (`GET /recurring-items?month=`) filtered on the device.
+- **Debts.** Person ask prefill: the net only when it is the person's only debt rule (else `prefill_hint`). `PUT /debt-plans/{id}/installments/{seq}` + `recalc_rest: true` rebuilds the open rounds after it from the real remaining principal (the app asks first). Closing a plan archives its rules. Deleting a plan deletes its rules; a recurring left with no rule goes too (DB trigger).
+- **Card bill difference (2026-11-27).** `POST …/occurrences/{slot}/confirm` takes `bill_diff {amount > 0, category: other | interest}` on a transfer rule into a wallet: the difference is booked as an expense on the card (the starter อื่นๆ — none if deleted — or `INTEREST_PAID`), dated the round, in the same DB transaction (400 on any other rule). Only when the user picks it on the bill sheet.
+- **Notifications.** One `recurring_due` notice when rounds come due on rules whose notify is on (auto-accepted rounds count too); `recurring_due_soon`, `recurring_auto_created`, `recurring_ending` are gone. `GET / PUT /notifications/settings` + `recurring_notify_default`, `recurring_auto_accept_default` (the รายการประจำ row; `recurring_due`'s `on` shows the notify default).
+
+---
+
 Status 2026-11-17: the contract both sessions build against. Model and decisions: `debts-hub-plan.md` (v4). The BE moves each part into `internal/apidoc/openapi.yaml` as it builds it (the spec ratchet fails on routes that do not exist yet); a change to this contract is agreed by both sessions and written here first.
 
 Conventions: as today (UUID ids, `{data, pagination}` lists, `effects` on writes, `Idempotency-Key` on creates, Thai error texts per code). FK names follow the rule `<table singular>_id`. New error codes go in the error registry with their Thai text.
