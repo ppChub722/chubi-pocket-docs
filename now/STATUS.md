@@ -1,6 +1,6 @@
 # STATUS — read this first (rewritten, not appended)
 
-_Last updated: 2026-11-24 (Lead). Test server = ppForge VPS (`ssh ppforge`, Admin@143.14.147.249); the owner's test (2026-11-21: no real data)._
+_Last updated: 2026-11-27 (recurring + debts build session)._ _Was 2026-11-24 (Lead). Test server = ppForge VPS (`ssh ppforge`, Admin@143.14.147.249); the owner's test (2026-11-21: no real data)._
 
 ## On the test server now
 - **0.4.3 released 2026-11-24** (`team/releases/0.4.3.md`): BE `86a06cf`, DB at **migration 14**, APK build **273** (Firebase 2273), gate **MIN = LATEST = 273**. Tags `v0.4.3` in be / app / docs, all pushed.
@@ -13,7 +13,7 @@ _Last updated: 2026-11-24 (Lead). Test server = ppForge VPS (`ssh ppforge`, Admi
 - Rule: debts / repayments link to an event only from the event's side, never undone there (delete instead).
 
 ## Now
-- **Recurring + debts rework: built and in main, NOT released** (2026-11-27). BE `911e595` (migration **015**), app `1db7a29`, core **v0.1.6** (calendar range); sheet drag also in main (core **v0.1.5**, app `c99b877`). Release still needs: version bump + tags, deploy BE + migration 015, APK, **MIN_APP_BUILD = LATEST** (breaking API). Spec (truth): `now/briefs/recurring-debts-spec.md` · brief / survey beside it · module docs §R in `modules/11` + `12`. Known gaps: Person page "ที่จะมา" list of rule rounds; DebtsMain "rule ✓" marks. Left last: core branch `chore/rename-ppforge-core` (package rename; the GitHub repo is already renamed to `ppforge-core`, old name redirects).
+- **Recurring + debts rework: built and in main, NOT released** (2026-11-27). BE `911e595` (migration **015**), app `1db7a29`, core **v0.1.6** (calendar range); then the kit rename: package `ppforge_core`, repo `ppforge-core`, core **v0.1.7**, app `7eb8e4f`; sheet drag also in main (core **v0.1.5**, app `c99b877`). Release still needs: version bump + tags, deploy BE + migration 015, APK, **MIN_APP_BUILD = LATEST** (breaking API). Spec (truth): `now/briefs/recurring-debts-spec.md` · brief / survey beside it · module docs §R in `modules/11` + `12`. Known gaps: Person page "ที่จะมา" list of rule rounds; DebtsMain "rule ✓" marks. The local folder is still `pp-forge-core` (git remote points at `ppforge-core`).
 - 0.4.3 is out. Next: whatever the owner picks; the owner may still tweak the 0.4.3 screens (choices taken without him: skip = move to the end; recurring hero tiles = one ติดคน + one บิลบัตร; note after ที่ผ่านมา).
 - The owner's local dev DB needs a reset + migrate once (old 010–013).
 
