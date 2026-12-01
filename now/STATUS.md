@@ -1,8 +1,9 @@
 # STATUS — read this first (rewritten, not appended)
 
-_Last updated: 2026-11-27 (0.4.4 release). Test server = ppForge VPS (`ssh ppforge`, Admin@143.14.147.249); the owner's test (2026-11-21: no real data)._
+_Last updated: 2026-12-01 (0.4.4-1 release). Test server = ppForge VPS (`ssh ppforge`, Admin@143.14.147.249); the owner's test (2026-11-21: no real data)._
 
 ## On the test server now
+- **0.4.4-1 released 2026-12-01** (`team/releases/0.4.4-1.md`): app-only artboard pass for debts / recurring; APK build **283**, gate MIN 280 / LATEST 283; BE `ffd6ce6` redeployed (no code change), DB still migration 15; core `v0.1.8`. Tags `v0.4.4-1` in be / app / docs.
 - **0.4.4 released 2026-11-27** (`team/releases/0.4.4.md`): BE `c84ab7b`, DB at **migration 15**, APK build **280** (Firebase 2280), gate **MIN = LATEST = 280**. Tags `v0.4.4` in be / app / docs, all pushed; core `v0.1.7` (package `ppforge_core`).
 - Recurring = recurrings → rules → rounds; rules show on every page they touch (spec `now/briefs/recurring-debts-spec.md`, module docs §R in 11 / 12). Debts: person / institution (debt plans, recalc on ask) / card (bill confirm books the difference on ask).
 - Since 2026-11-13 the app runs on the generic kit `ppforge-core` (package `ppforge_core` since 0.4.4; `PpForge*` names) and signs with its own release key (Telegram login needs it; `ops/apk-testing.md`).
@@ -13,7 +14,7 @@ _Last updated: 2026-11-27 (0.4.4 release). Test server = ppForge VPS (`ssh ppfor
 - Rule: debts / repayments link to an event only from the event's side, never undone there (delete instead).
 
 ## Now
-- 0.4.4 is out. Known gap from the rework: DebtsMain "rule ✓" marks (mock only; the spec removed the ที่จะมา card, so the Person board's ที่จะมา list is stale). The local folder is still `pp-forge-core` (remote = `ppforge-core`).
+- 0.4.4-1 is out; no known gaps from the rework (DebtsMain rule chips shipped; the Person board's ที่จะมา list is stale, the spec removed it). The local folder is still `pp-forge-core` (remote = `ppforge-core`).
 - The owner's local dev DB is at migration 14: `migrate up` once (015).
 
 ## Housekeeping / known gaps
