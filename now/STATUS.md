@@ -13,7 +13,7 @@ _Last updated: 2026-11-27 (0.4.4 release). Test server = ppForge VPS (`ssh ppfor
 - Rule: debts / repayments link to an event only from the event's side, never undone there (delete instead).
 
 ## Now
-- 0.4.4 is out. Known gaps from the rework: the Person page "ที่จะมา" list of rule rounds; DebtsMain "rule ✓" marks. The local folder is still `pp-forge-core` (remote = `ppforge-core`).
+- 0.4.4 is out. Known gap from the rework: DebtsMain "rule ✓" marks (mock only; the spec removed the ที่จะมา card, so the Person board's ที่จะมา list is stale). The local folder is still `pp-forge-core` (remote = `ppforge-core`).
 - The owner's local dev DB is at migration 14: `migrate up` once (015).
 
 ## Housekeeping / known gaps
